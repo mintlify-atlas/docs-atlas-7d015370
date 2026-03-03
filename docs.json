@@ -66,10 +66,17 @@
               "api/fetch-dhan-data",
               "api/fetch-fundamental-data",
               "api/fetch-company-filings",
+              "api/fetch-new-announcements",
               "api/fetch-market-news",
               "api/fetch-corporate-actions",
               "api/fetch-advanced-indicators",
-              "api/fetch-ohlcv"
+              "api/fetch-surveillance-lists",
+              "api/fetch-circuit-stocks",
+              "api/fetch-bulk-block-deals",
+              "api/fetch-incremental-price-bands",
+              "api/fetch-complete-price-bands",
+              "api/fetch-ohlcv",
+              "api/fetch-indices-ohlcv"
             ]
           },
           {
@@ -78,6 +85,9 @@
               "api/bulk-market-analyzer",
               "api/advanced-metrics-processor",
               "api/earnings-performance",
+              "api/enrich-fno-data",
+              "api/process-market-breadth",
+              "api/process-historical-market-breadth",
               "api/corporate-events"
             ]
           },

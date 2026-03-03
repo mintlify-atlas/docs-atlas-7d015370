@@ -1,0 +1,175 @@
+---
+title: "fetch_new_announcements.py"
+description: "Fetches live corporate announcements for all stocks from the Dhan announcements API"
+---
+
+## Overview
+
+Fetches live corporate announcements (regulatory filings, events) for all stocks in the master ISIN list using the Dhan Static ScanX API. Results are aggregated into a single JSON file sorted by date.
+
+**Source:** `fetch_new_announcements.py`  
+**Phase:** Phase 2 (Enrichment)  
+**Output:** `all_company_announcements.json`
+
+## API Endpoint
+
+```
+POST https://ow-static-scanx.dhan.co/staticscanx/announcements
+```
+
+## Request Payload
+
+<ParamField path="data.isin" type="string" required>
+  The ISIN code of the security to fetch announcements for
+</ParamField>
+
+### Example Request
+
+```json
+{"data": {"isin": "INE467B01029"}}
+```
+
+## Function Signature
+
+```python
+def fetch_announcements(item):
+    """
+    Fetch announcements for a single ISIN
+    
+    Args:
+        item (dict): Stock item with Symbol, ISIN, and Name keys
+    
+    Returns:
+        list: List of announcement dictionaries, or None if request fails
+    """
+```
+
+### Parameters
+
+<ParamField path="item.Symbol" type="string" required>
+  Stock trading symbol (e.g., "TATAPOWER")
+</ParamField>
+
+<ParamField path="item.ISIN" type="string" required>
+  ISIN code used for API request
+</ParamField>
+
+<ParamField path="item.Name" type="string" required>
+  Company display name
+</ParamField>
+
+## Output Structure
+
+<ResponseField name="Symbol" type="string">
+  Stock trading symbol
+</ResponseField>
+
+<ResponseField name="Name" type="string">
+  Company name
+</ResponseField>
+
+<ResponseField name="Event" type="string">
+  Announcement event description
+</ResponseField>
+
+<ResponseField name="Date" type="string">
+  Announcement date
+</ResponseField>
+
+<ResponseField name="Type" type="string">
+  Announcement type/category
+</ResponseField>
+
+### Example Output
+
+```json
+[
+  {
+    "Symbol": "TATAPOWER",
+    "Name": "Tata Power Company Limited",
+    "Event": "Board Meeting Intimation",
+    "Date": "2024-01-15",
+    "Type": "Regulatory"
+  }
+]
+```
+
+## Dependencies
+
+- `master_isin_map.json` — Input file containing all stock ISINs
+- `pipeline_utils.py` — Provides `BASE_DIR` and `get_headers()` function
+- `requests` — HTTP client library
+
+## Configuration
+
+<ParamField path="MAX_THREADS" type="int" default="40">
+  Number of concurrent threads for parallel API requests
+</ParamField>
+
+<ParamField path="INPUT_FILE" type="string" default="master_isin_map.json">
+  Path to master ISIN mapping file
+</ParamField>
+
+<ParamField path="OUTPUT_FILE" type="string" default="all_company_announcements.json">
+  Output file path for aggregated announcements
+</ParamField>
+
+## Threading Implementation
+
+Uses Python's `concurrent.futures.ThreadPoolExecutor` with 40 workers for high-throughput parallel fetching:
+
+```python
+with ThreadPoolExecutor(max_workers=MAX_THREADS) as executor:
+    future_to_stock = {executor.submit(fetch_announcements, stock): stock for stock in master_list}
+    
+    completed = 0
+    for future in as_completed(future_to_stock):
+        res = future.result()
+        if res:
+            all_results.extend(res)
+        completed += 1
+        if completed % 100 == 0:
+            print(f"Progress: {completed}/{len(master_list)} done.")
+```
+
+## Error Handling
+
+- Returns `None` if HTTP request fails or times out (10s timeout)
+- Silently skips failed requests (no exception propagation)
+- Validates response contains `data` field as a list
+- Progress tracking: prints status every 100 completed requests
+
+## Post-Processing
+
+Results are sorted by date in descending order before saving:
+
+```python
+all_results.sort(key=lambda x: x.get("Date", ""), reverse=True)
+```
+
+## Usage Example
+
+```bash
+python3 fetch_new_announcements.py
+```
+
+**Expected Output:**
+```
+Starting fetch for 2775 stocks...
+Progress: 100/2775 done.
+Progress: 200/2775 done.
+...
+Successfully saved 15432 announcements to all_company_announcements.json
+```
+
+## Integration
+
+This script is part of **Phase 2 (Enrichment)** in the EDL Pipeline. The output file is consumed by:
+
+- `add_corporate_events.py` — Injects announcements into the "Recent Announcements" field of the final JSON
+
+Run via master pipeline:
+
+```bash
+python3 run_full_pipeline.py
+```
