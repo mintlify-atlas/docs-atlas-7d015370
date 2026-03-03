@@ -1,0 +1,139 @@
+{
+  "projectType": "data-platform",
+  "projectName": "ChartsMaze EDL Pipeline",
+  "projectDescription": "Automated ETL pipeline for fetching, processing, and enriching Indian stock market data from NSE and Dhan APIs",
+  "theme": "sequoia",
+  "primaryColor": "#2563eb",
+  "lightColor": "#3b82f6",
+  "darkColor": "#1e40af",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/pipeline-architecture",
+              "concepts/data-flow",
+              "concepts/output-schema"
+            ]
+          },
+          {
+            "group": "Pipeline Phases",
+            "pages": [
+              "pipeline/phase-1-core-data",
+              "pipeline/phase-2-enrichment",
+              "pipeline/phase-3-analysis",
+              "pipeline/phase-4-injection"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/pipeline-settings",
+              "configuration/github-actions"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Data Fetching Scripts",
+            "pages": [
+              "api/fetch-dhan-data",
+              "api/fetch-fundamental-data",
+              "api/fetch-company-filings",
+              "api/fetch-market-news",
+              "api/fetch-corporate-actions",
+              "api/fetch-advanced-indicators",
+              "api/fetch-ohlcv"
+            ]
+          },
+          {
+            "group": "Processing Scripts",
+            "pages": [
+              "api/bulk-market-analyzer",
+              "api/advanced-metrics-processor",
+              "api/earnings-performance",
+              "api/corporate-events"
+            ]
+          },
+          {
+            "group": "Standalone Scripts",
+            "pages": [
+              "api/fetch-fno-data",
+              "api/fetch-indices",
+              "api/fetch-etf-data"
+            ]
+          },
+          {
+            "group": "Utilities",
+            "pages": [
+              "api/pipeline-utils",
+              "api/single-stock-analyzer"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Data Reference",
+        "groups": [
+          {
+            "group": "Output Data",
+            "pages": [
+              "data/output-files",
+              "data/field-reference",
+              "data/event-markers"
+            ]
+          },
+          {
+            "group": "API Endpoints",
+            "pages": [
+              "data/dhan-endpoints",
+              "data/nse-endpoints",
+              "data/rate-limits"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Automated daily data refresh for 2,775 NSE stocks",
+    "86 comprehensive fields per stock including fundamentals, technicals, and corporate actions",
+    "Multi-phase ETL pipeline with dependency management",
+    "Historical OHLCV data with smart incremental updates",
+    "Technical indicators (RSI, SMA, EMA, MACD, Pivot Points)",
+    "Corporate events tracking (dividends, splits, bonus issues)",
+    "Earnings performance analysis with post-results returns",
+    "Market breadth and sentiment analysis",
+    "F&O data enrichment with lot sizes and expiry calendars",
+    "Compressed output (JSON.gz) for efficient storage"
+  ],
+  "publicApiSurface": [
+    "run_full_pipeline.py - Master pipeline runner",
+    "fetch_dhan_data.py - Core market data fetcher",
+    "fetch_fundamental_data.py - Quarterly results and ratios",
+    "fetch_company_filings.py - Regulatory filings (LODR + Legacy)",
+    "fetch_market_news.py - AI-sentiment news feed",
+    "fetch_corporate_actions.py - Dividends, bonus, splits",
+    "fetch_advanced_indicators.py - Technical indicators",
+    "fetch_all_ohlcv.py - Historical price data",
+    "bulk_market_analyzer.py - Base analysis engine",
+    "advanced_metrics_processor.py - ADR, RVOL, ATH metrics",
+    "process_earnings_performance.py - Post-earnings returns",
+    "add_corporate_events.py - Event markers and announcements",
+    "single_stock_analyzer.py - Single stock inspector"
+  ]
+}
