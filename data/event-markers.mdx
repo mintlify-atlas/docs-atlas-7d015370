@@ -1,0 +1,416 @@
+---
+title: Event Markers
+description: Visual event indicators for corporate actions, surveillance, and regulatory events
+---
+
+## Overview
+
+Event Markers are visual indicators automatically added to stocks based on recent corporate actions, regulatory filings, and surveillance measures.
+
+**Field**: `Event Markers`  
+**Format**: Pipe-separated string of icons and descriptions  
+**Example**: `"📊: Results Recently Out | 💸: Dividend (15-Mar) | 🔑: Insider Trading"`
+
+---
+
+## Marker Categories
+
+### Surveillance Measures
+
+Stocks under NSE surveillance due to price volatility or other concerns.
+
+<ResponseField name="★: LTASM" type="marker">
+  **Trigger**: Stock is in Long Term Additional Surveillance Measure (LTASM) list
+  
+  **Source**: `nse_asm_list.json`
+  
+  **Detection Logic**:
+  ```python
+  if "LTASM" in item.get("Stage", ""):
+      add_event(symbol, "★: LTASM")
+  ```
+  
+  **Implication**: Stock has been in ASM for extended period; higher risk
+</ResponseField>
+
+<ResponseField name="★: STASM" type="marker">
+  **Trigger**: Stock is in Short Term Additional Surveillance Measure (STASM) list
+  
+  **Source**: `nse_asm_list.json`
+  
+  **Detection Logic**:
+  ```python
+  if "STASM" in item.get("Stage", ""):
+      add_event(symbol, "★: STASM")
+  ```
+  
+  **Implication**: Recently added to surveillance; monitor closely
+</ResponseField>
+
+---
+
+### Results Announcements
+
+Quarterly and annual results filings.
+
+<ResponseField name="📊: Results Recently Out" type="marker">
+  **Trigger**: Quarterly results were released in the last 7 days
+  
+  **Source**: `all_company_announcements.json`
+  
+  **Detection Logic**:
+  ```python
+  if "results are out" in event_text.lower() or event_type == "Results Update":
+      if filing_date >= (today - 7 days):
+          add_event(symbol, "📊: Results Recently Out")
+  ```
+  
+  **Time Window**: Last 7 days
+  
+  **Use Case**: Track post-earnings price movements
+</ResponseField>
+
+<ResponseField name="⏰: Results (DD-Mon)" type="marker">
+  **Trigger**: Quarterly results are scheduled within the next 14 days
+  
+  **Source**: `upcoming_corporate_actions.json`
+  
+  **Format**: `"⏰: Results (15-Mar)"`
+  
+  **Detection Logic**:
+  ```python
+  if "QUARTERLY" in event_type:
+      if today <= ex_date <= (today + 14 days):
+          add_event(symbol, f"⏰: Results ({ex_date.strftime('%d-%b')})")
+  ```
+  
+  **Time Window**: Next 14 days
+  
+  **Use Case**: Pre-earnings positioning
+</ResponseField>
+
+---
+
+### Insider Activity
+
+Regulatory filings related to insider trading and inter-se transfers.
+
+<ResponseField name="🔑: Insider Trading" type="marker">
+  **Trigger**: Insider trading disclosure detected in last 15 days
+  
+  **Source**: `company_filings/{SYMBOL}_filings.json`
+  
+  **Detection Keywords**:
+  - `"regulation 7(2)"` or `"reg 7(2)"`
+  - `"inter-se transfer"`
+  - `"form c"`
+  - `"continual disclosure"`
+  - `"insider trading"` (excluding "trading window" closure notices)
+  - `"sebi (pit)"` or `"sebi pit"`
+  
+  **Detection Logic**:
+  ```python
+  trade_keywords = [
+      "regulation 7(2)", "reg 7(2)", "inter-se transfer", 
+      "form c", "continual disclosure"
+  ]
+  
+  full_text = f"{descriptor} {caption} {category} {body}".lower()
+  
+  if any(keyword in full_text for keyword in trade_keywords):
+      add_event(symbol, "🔑: Insider Trading")
+  elif "insider trading" in full_text or "sebi (pit)" in full_text:
+      if "trading window" not in full_text and "closure" not in full_text:
+          add_event(symbol, "🔑: Insider Trading")
+  ```
+  
+  **Time Window**: Last 15 days
+  
+  **Exclusions**: Trading window closure announcements (not actual trades)
+</ResponseField>
+
+---
+
+### Block & Bulk Deals
+
+Large institutional trades reported to the exchange.
+
+<ResponseField name="📦: Block Deal" type="marker">
+  **Trigger**: Bulk or Block deal occurred in the last 7 days
+  
+  **Source**: `bulk_block_deals.json`
+  
+  **Detection Logic**:
+  ```python
+  if "BLOCK" in deal_type or "BULK" in deal_type:
+      if deal_date >= (today - 7 days):
+          add_event(symbol, "📦: Block Deal")
+  ```
+  
+  **Time Window**: Last 7 days
+  
+  **Deal Types Covered**:
+  - Block Deals (large off-market transactions)
+  - Bulk Deals (trades exceeding 0.5% of equity)
+</ResponseField>
+
+---
+
+### Circuit Limit Revisions
+
+Changes to daily price movement limits.
+
+<ResponseField name="#: +ve Circuit Limit Revision" type="marker">
+  **Trigger**: Circuit limit was **increased** (positive revision)
+  
+  **Source**: `incremental_price_bands.json`
+  
+  **Example**: `2%` → `5%` (reduced volatility control)
+  
+  **Detection Logic**:
+  ```python
+  if float(to_band) > float(from_band):
+      add_event(symbol, "#: +ve Circuit Limit Revision")
+  ```
+</ResponseField>
+
+<ResponseField name="#: -ve Circuit Limit Revision" type="marker">
+  **Trigger**: Circuit limit was **decreased** (negative revision)
+  
+  **Source**: `incremental_price_bands.json`
+  
+  **Example**: `20%` → `10%` (tighter volatility control)
+  
+  **Detection Logic**:
+  ```python
+  if float(to_band) < float(from_band):
+      add_event(symbol, "#: -ve Circuit Limit Revision")
+  ```
+  
+  **Implication**: Increased surveillance; exchange tightening controls
+</ResponseField>
+
+---
+
+### Upcoming Corporate Actions
+
+Scheduled events within the next 30 days.
+
+<AccordionGroup>
+  <Accordion title="💸: Dividend (DD-Mon)" icon="indian-rupee-sign">
+    **Trigger**: Dividend ex-date within next 30 days
+    
+    **Source**: `upcoming_corporate_actions.json`
+    
+    **Format**: `"💸: Dividend (22-Mar)"`
+    
+    **Detection Logic**:
+    ```python
+    if "DIVIDEND" in event_type:
+        if today <= ex_date <= (today + 30 days):
+            add_event(symbol, f"💸: Dividend ({ex_date.strftime('%d-%b')})")
+    ```
+    
+    **Date Shown**: Ex-dividend date (last day to buy to be eligible)
+  </Accordion>
+
+  <Accordion title="🎁: Bonus (DD-Mon)" icon="gift">
+    **Trigger**: Bonus issue ex-date within next 30 days
+    
+    **Format**: `"🎁: Bonus (10-Apr)"`
+    
+    **Detection Logic**:
+    ```python
+    if "BONUS" in event_type:
+        if today <= ex_date <= (today + 30 days):
+            add_event(symbol, f"🎁: Bonus ({ex_date.strftime('%d-%b')})")
+    ```
+    
+    **Example Bonus**: 1:1, 2:1 (ratio shown in announcements, not marker)
+  </Accordion>
+
+  <Accordion title="✂️: Split (DD-Mon)" icon="scissors">
+    **Trigger**: Stock split ex-date within next 30 days
+    
+    **Format**: `"✂️: Split (05-May)"`
+    
+    **Detection Logic**:
+    ```python
+    if "SPLIT" in event_type:
+        if today <= ex_date <= (today + 30 days):
+            add_event(symbol, f"✂️: Split ({ex_date.strftime('%d-%b')})")
+    ```
+    
+    **Example Split**: 1:10 (₹100 → ₹10)
+  </Accordion>
+
+  <Accordion title="📈: Rights (DD-Mon)" icon="scale-balanced">
+    **Trigger**: Rights issue ex-date within next 30 days
+    
+    **Format**: `"📈: Rights (18-Jun)"`
+    
+    **Detection Logic**:
+    ```python
+    if "RIGHTS" in event_type:
+        if today <= ex_date <= (today + 30 days):
+            add_event(symbol, f"📈: Rights ({ex_date.strftime('%d-%b')})")
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Detection Timeline
+
+| Marker Category | Lookback Period | Lookahead Period |
+|----------------|----------------|------------------|
+| **Surveillance** | N/A (current status) | N/A |
+| **Results Recently Out** | Last 7 days | - |
+| **Results Upcoming** | - | Next 14 days |
+| **Insider Trading** | Last 15 days | - |
+| **Block/Bulk Deals** | Last 7 days | - |
+| **Circuit Revisions** | N/A (recent changes) | - |
+| **Dividend/Bonus/Split/Rights** | - | Next 30 days |
+
+---
+
+## Processing Order
+
+Markers are processed in this sequence (in `add_corporate_events.py`):
+
+1. **Surveillance Lists** (ASM/GSM)
+2. **Corporate Actions** (Upcoming events from `upcoming_corporate_actions.json`)
+3. **Circuit Limit Revisions** (Price band changes)
+4. **Deals** (Bulk/Block deals)
+5. **Insider Trading** (From company filings)
+6. **Recent Results** (From live announcements)
+
+---
+
+## Implementation Details
+
+### Add Event Function
+
+```python
+def add_event(symbol, event_string):
+    """
+    Adds an event marker to a stock (deduplicates automatically).
+    
+    Args:
+        symbol: Stock symbol (e.g., 'RELIANCE')
+        event_string: Formatted event (e.g., '💸: Dividend (15-Mar)')
+    """
+    if symbol not in refined_map:
+        refined_map[symbol] = []
+    if event_string not in refined_map[symbol]:
+        refined_map[symbol].append(event_string)
+```
+
+### Final Assembly
+
+```python
+# Convert list to pipe-separated string
+for stock in master_data:
+    symbol = stock.get("Symbol")
+    events = refined_map.get(symbol, [])
+    stock["Event Markers"] = " | ".join(events) if events else "N/A"
+```
+
+---
+
+## Example Outputs
+
+### Single Marker
+```json
+{
+  "Symbol": "TCS",
+  "Event Markers": "📊: Results Recently Out"
+}
+```
+
+### Multiple Markers
+```json
+{
+  "Symbol": "RELIANCE",
+  "Event Markers": "📊: Results Recently Out | 💸: Dividend (15-Mar) | 📦: Block Deal"
+}
+```
+
+### No Events
+```json
+{
+  "Symbol": "INFY",
+  "Event Markers": "N/A"
+}
+```
+
+### Surveillance + Upcoming Action
+```json
+{
+  "Symbol": "ABC",
+  "Event Markers": "★: STASM | #: -ve Circuit Limit Revision | ✂️: Split (10-Apr)"
+}
+```
+
+---
+
+## Use Cases
+
+<CardGroup cols={2}>
+  <Card title="Pre-Earnings Scanners" icon="calendar">
+    Filter stocks with `"⏰: Results"` marker to identify upcoming earnings plays
+  </Card>
+  
+  <Card title="Post-Earnings Trackers" icon="chart-line">
+    Monitor stocks with `"📊: Results Recently Out"` to analyze price reactions
+  </Card>
+  
+  <Card title="Insider Activity Alerts" icon="user-tie">
+    Track `"🔑: Insider Trading"` for potential directional signals
+  </Card>
+  
+  <Card title="Risk Screening" icon="shield-exclamation">
+    Avoid or flag stocks with `"★: LTASM/STASM"` markers
+  </Card>
+  
+  <Card title="Corporate Action Scanners" icon="gift">
+    Find `"🎁: Bonus"` or `"💸: Dividend"` for ex-date plays
+  </Card>
+  
+  <Card title="Institutional Activity" icon="building-columns">
+    Monitor `"📦: Block Deal"` for large institutional movements
+  </Card>
+</CardGroup>
+
+---
+
+## Related Fields
+
+<CardGroup cols={2}>
+  <Card title="Recent Announcements" icon="file-lines">
+    See [Field Reference](/data/field-reference#12-recent-announcements-regulatory) for regulatory filings that may have triggered markers
+  </Card>
+  
+  <Card title="Earnings Tracking" icon="chart-column">
+    See [Field Reference](/data/field-reference#10-earnings-tracking) for post-earnings performance metrics
+  </Card>
+</CardGroup>
+
+---
+
+## Complete Marker Reference Table
+
+| Icon | Name | Trigger | Time Window | Source File |
+|------|------|---------|-------------|-------------|
+| **★** | LTASM | Stock in Long Term ASM | Current | `nse_asm_list.json` |
+| **★** | STASM | Stock in Short Term ASM | Current | `nse_asm_list.json` |
+| **📊** | Results Recently Out | Results released | Last 7 days | `all_company_announcements.json` |
+| **⏰** | Results (DD-Mon) | Results scheduled | Next 14 days | `upcoming_corporate_actions.json` |
+| **🔑** | Insider Trading | SEBI Reg 7(2) / Form C filing | Last 15 days | `company_filings/{SYM}_filings.json` |
+| **📦** | Block Deal | Bulk/Block deal reported | Last 7 days | `bulk_block_deals.json` |
+| **#** | +ve Circuit Revision | Price band increased | Recent change | `incremental_price_bands.json` |
+| **#** | -ve Circuit Revision | Price band decreased | Recent change | `incremental_price_bands.json` |
+| **💸** | Dividend (DD-Mon) | Dividend ex-date | Next 30 days | `upcoming_corporate_actions.json` |
+| **🎁** | Bonus (DD-Mon) | Bonus ex-date | Next 30 days | `upcoming_corporate_actions.json` |
+| **✂️** | Split (DD-Mon) | Split ex-date | Next 30 days | `upcoming_corporate_actions.json` |
+| **📈** | Rights (DD-Mon) | Rights ex-date | Next 30 days | `upcoming_corporate_actions.json` |

@@ -1,122 +1,124 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "ChartsMaze EDL Pipeline",
+  "theme": "sequoia",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#2563eb",
+    "light": "#3b82f6",
+    "dark": "#1e40af"
   },
-  "favicon": "/favicon.svg",
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/Anny26022/chartsmaze_clone"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/Anny26022/chartsmaze_clone"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
+              "introduction",
               "quickstart",
-              "development"
+              "installation"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "concepts/pipeline-architecture",
+              "concepts/data-flow",
+              "concepts/output-schema"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Pipeline Phases",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "pipeline/phase-1-core-data",
+              "pipeline/phase-2-enrichment",
+              "pipeline/phase-3-analysis",
+              "pipeline/phase-4-injection"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Configuration",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "configuration/pipeline-settings",
+              "configuration/github-actions"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Data Fetching Scripts",
             "pages": [
-              "api-reference/introduction"
+              "api/fetch-dhan-data",
+              "api/fetch-fundamental-data",
+              "api/fetch-company-filings",
+              "api/fetch-market-news",
+              "api/fetch-corporate-actions",
+              "api/fetch-advanced-indicators",
+              "api/fetch-ohlcv"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Processing Scripts",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/bulk-market-analyzer",
+              "api/advanced-metrics-processor",
+              "api/earnings-performance",
+              "api/corporate-events"
+            ]
+          },
+          {
+            "group": "Standalone Scripts",
+            "pages": [
+              "api/fetch-fno-data",
+              "api/fetch-indices",
+              "api/fetch-etf-data"
+            ]
+          },
+          {
+            "group": "Utilities",
+            "pages": [
+              "api/pipeline-utils",
+              "api/single-stock-analyzer"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Data Reference",
+        "groups": [
+          {
+            "group": "Output Data",
+            "pages": [
+              "data/output-files",
+              "data/field-reference",
+              "data/event-markers"
+            ]
+          },
+          {
+            "group": "API Endpoints",
+            "pages": [
+              "data/dhan-endpoints",
+              "data/nse-endpoints",
+              "data/rate-limits"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

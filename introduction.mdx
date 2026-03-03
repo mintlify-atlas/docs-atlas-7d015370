@@ -1,0 +1,297 @@
+---
+title: ChartsMaze EDL Pipeline
+description: Enterprise Data Lake for NSE Stock Market - Complete fundamental, technical, and event data for 2,775 stocks
+---
+
+<img
+  className="block dark:hidden"
+  src="/images/hero-light.svg"
+  alt="ChartsMaze EDL Pipeline Hero"
+/>
+<img
+  className="hidden dark:block"
+  src="/images/hero-dark.svg"
+  alt="ChartsMaze EDL Pipeline Hero"
+/>
+
+## Overview
+
+The ChartsMaze EDL (Enterprise Data Lake) Pipeline is a comprehensive data integration system for NSE stock market data. With a single command, it produces a complete dataset of **2,775 stocks** with **86 fields per stock**, combining fundamental analysis, technical indicators, corporate events, and real-time market intelligence.
+
+<CardGroup cols={2}>
+  <Card
+    title="Quick Start"
+    icon="rocket"
+    href="/quickstart"
+  >
+    Get your first pipeline run in under 5 minutes
+  </Card>
+  <Card
+    title="Installation"
+    icon="download"
+    href="/installation"
+  >
+    Set up Python environment and dependencies
+  </Card>
+  <Card
+    title="Field Reference"
+    icon="code"
+    href="/data/field-reference"
+  >
+    Explore all 86 output fields and data sources
+  </Card>
+  <Card
+    title="Pipeline Settings"
+    icon="gear"
+    href="/configuration/pipeline-settings"
+  >
+    Customize pipeline behavior and output
+  </Card>
+</CardGroup>
+
+## What You Get
+
+The pipeline outputs a single compressed file: `all_stocks_fundamental_analysis.json.gz`
+
+### Output Highlights
+
+- **2,775 NSE stocks** with complete coverage
+- **86 fields per stock** across 13 categories
+- **~2-4 MB compressed** (from 30+ MB raw JSON)
+- **4-8 minute runtime** (excluding optional OHLCV fetch)
+- **Single command execution** via `run_full_pipeline.py`
+
+<CodeGroup>
+```bash Master Command
+python3 run_full_pipeline.py
+```
+
+```json Sample Output
+{
+  "Symbol": "RELIANCE",
+  "Name": "Reliance Industries Ltd.",
+  "Market Cap(Cr.)": 1725430.5,
+  "Stock Price(₹)": 2567.85,
+  "P/E": 28.45,
+  "ROE(%)": 12.34,
+  "ROCE(%)": 15.67,
+  "1 Year Returns(%)": 24.5,
+  "RSI (14)": 62.5,
+  "Event Markers": "📊: Results Recently Out | 💸: Dividend (15-Mar)",
+  "Recent Announcements": [...],
+  "News Feed": [...]
+}
+```
+</CodeGroup>
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Comprehensive Fundamentals" icon="chart-line">
+    Quarterly results, P/E ratios, ROE, ROCE, sales growth, profit margins, and 5-year trends
+  </Card>
+  
+  <Card title="Advanced Technical Indicators" icon="chart-candlestick">
+    RSI, MACD, SMA/EMA status, pivot points, ADR, RVOL, ATH tracking, and volume analysis
+  </Card>
+  
+  <Card title="Corporate Events Tracking" icon="calendar">
+    Dividends, bonus issues, stock splits, rights issues, and upcoming results announcements
+  </Card>
+  
+  <Card title="Regulatory Filings" icon="file-contract">
+    Company filings via hybrid LODR + Legacy endpoints with deduplication
+  </Card>
+  
+  <Card title="Real-Time News Feed" icon="newspaper">
+    AI-sentiment tagged news (50 articles per stock) from live market sources
+  </Card>
+  
+  <Card title="Market Intelligence" icon="magnifying-glass-chart">
+    ASM/GSM surveillance lists, circuit stocks, bulk/block deals, and price band revisions
+  </Card>
+  
+  <Card title="Historical OHLCV Data" icon="database">
+    Lifetime daily candles with smart incremental updates (optional, ~30 min first run)
+  </Card>
+  
+  <Card title="Post-Earnings Analytics" icon="chart-mixed">
+    Returns since earnings, max gains post-results, and quarterly performance tracking
+  </Card>
+  
+  <Card title="F&O Enrichment" icon="handshake">
+    F&O flag, lot sizes, and next expiry dates for derivatives-enabled stocks
+  </Card>
+  
+  <Card title="Automated Dependency Management" icon="diagram-project">
+    18-script pipeline with strict phase ordering and error resilience
+  </Card>
+</CardGroup>
+
+## Pipeline Architecture
+
+The pipeline operates in 6 phases with strict dependency ordering:
+
+<Steps>
+  <Step title="Phase 1: Core Data">
+    Foundation layer - fetches 2,775 stocks and creates master ISIN map
+    
+    - `fetch_dhan_data.py` → `master_isin_map.json` + `dhan_data_response.json`
+    - `fetch_fundamental_data.py` → `fundamental_data.json` (35 MB)
+  </Step>
+  
+  <Step title="Phase 2: Data Enrichment">
+    Parallel fetch of 10+ data sources (company filings, announcements, indicators, news, corporate actions, surveillance lists, etc.)
+  </Step>
+  
+  <Step title="Phase 2.5: OHLCV History (Optional)">
+    Smart incremental download of lifetime daily candles
+    
+    - First run: ~30 minutes
+    - Incremental updates: 2-5 minutes
+  </Step>
+  
+  <Step title="Phase 3: Base Analysis">
+    `bulk_market_analyzer.py` builds the master JSON structure with 60+ base fields
+  </Step>
+  
+  <Step title="Phase 4: Enrichment">
+    Sequential in-place modification of master JSON (order matters!)
+    
+    1. Advanced metrics (ADR, RVOL, ATH, Turnover)
+    2. Earnings performance (post-results returns)
+    3. F&O data (lot sizes, expiry dates)
+    4. Corporate events + news feed (MUST BE LAST)
+  </Step>
+  
+  <Step title="Phase 5: Compression">
+    GZIP compression at level 9 (30 MB → 2-4 MB, 85-90% reduction)
+  </Step>
+</Steps>
+
+## Data Categories (86 Fields)
+
+<AccordionGroup>
+  <Accordion title="Identity & Classification (6 fields)">
+    - Symbol, Name, Listing Date
+    - Basic Industry, Sector, Index
+  </Accordion>
+  
+  <Accordion title="Fundamentals (35 fields)">
+    - Quarterly results: Net Profit, EPS, Sales, OPM (Latest, Previous, 2Q, 3Q, Last Year)
+    - QoQ % and YoY % for all metrics
+    - Sales Growth 5 Years, EPS history
+  </Accordion>
+  
+  <Accordion title="Valuation Ratios (10 fields)">
+    - Market Cap, Stock Price, P/E, Forward P/E, Historical P/E 5
+    - PEG, ROE, ROCE, D/E, OPM TTM
+  </Accordion>
+  
+  <Accordion title="Ownership (4 fields)">
+    - FII % change QoQ, DII % change QoQ
+    - Free Float %, Float Shares
+  </Accordion>
+  
+  <Accordion title="Technical Indicators (7 fields)">
+    - RSI (14), SMA Status (20, 50, 200), EMA Status (20, 200)
+    - Technical Sentiment, Pivot Point
+  </Accordion>
+  
+  <Accordion title="Price Performance (9 fields)">
+    - Returns: 1 Day, 1 Week, 1 Month, 3M, 6M, 1Y
+    - % from 52W High/Low, % from ATH, Gap Up %, Day Range
+  </Accordion>
+  
+  <Accordion title="Volume & Liquidity (6 fields)">
+    - RVOL (Relative Volume vs 20-day avg)
+    - 200 Days EMA Volume, % from 52W High Volume
+    - Daily Rupee Turnover (20/50/100 day MA)
+    - 30 Days Average Rupee Volume
+  </Accordion>
+  
+  <Accordion title="Volatility (4 fields)">
+    - 5/14/20/30 Days MA ADR (Average Daily Range)
+  </Accordion>
+  
+  <Accordion title="Circuit & Price Bands (1 field)">
+    - Current circuit limit (e.g., 2%, 5%, 10%, 20%)
+  </Accordion>
+  
+  <Accordion title="Earnings Tracking (3 fields)">
+    - Quarterly Results Date
+    - Returns since Earnings %, Max Returns since Earnings %
+  </Accordion>
+  
+  <Accordion title="Event Markers (1 field, multi-value)">
+    9 event types with icons and dates:
+    - ★ LTASM/STASM | 📊 Results Recently Out | 🔑 Insider Trading
+    - 📦 Block Deal | # +/- Revision | ⏰ Results (DD-Mon)
+    - 🎁 Bonus | ✂️ Split | 💸 Dividend | 📈 Rights
+  </Accordion>
+  
+  <Accordion title="Recent Announcements (1 field, array)">
+    Top 5 regulatory filings with Date, Headline, PDF URL
+  </Accordion>
+  
+  <Accordion title="News Feed (1 field, array)">
+    Top 5 real-time news with Title, Sentiment, Date
+  </Accordion>
+</AccordionGroup>
+
+## Runtime Performance
+
+<Note>
+  **Typical execution times** (2024 MacBook Pro M1, 100 Mbps internet):
+  
+  - **Without OHLCV**: 4-6 minutes
+  - **With OHLCV (incremental)**: 6-10 minutes
+  - **With OHLCV (first run)**: 30-40 minutes
+</Note>
+
+<Warning>
+  The pipeline uses **rate limiting** and **thread pools** to avoid overwhelming API endpoints. Do not modify concurrency settings without understanding the rate limit implications.
+</Warning>
+
+## Output Files
+
+### Primary Output
+```bash
+all_stocks_fundamental_analysis.json.gz  # 2-4 MB compressed
+```
+
+### Optional Outputs (if FETCH_OPTIONAL = True)
+```bash
+all_indices_list.json          # 194 market indices
+etf_data_response.json         # 361 ETFs
+```
+
+### Intermediate Files (auto-cleaned if CLEANUP_INTERMEDIATE = True)
+```bash
+master_isin_map.json
+fundamental_data.json
+advanced_indicator_data.json
+all_company_announcements.json
+company_filings/               # per-stock filing JSONs
+market_news/                   # per-stock news JSONs
+ohlcv_data/                    # lifetime daily candles (KEPT)
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card
+    title="Run Your First Pipeline"
+    icon="play"
+    href="/quickstart"
+  >
+    Follow the quickstart guide to produce your first dataset
+  </Card>
+  <Card
+    title="Install Dependencies"
+    icon="box"
+    href="/installation"
+  >
+    Set up Python and required packages
+  </Card>
+</CardGroup>

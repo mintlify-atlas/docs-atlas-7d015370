@@ -1,0 +1,510 @@
+---
+title: 'Rate Limits & Concurrency'
+description: 'Threading configuration, timeout values, and best practices to avoid rate limiting'
+---
+
+## Overview
+
+The EDL Pipeline uses aggressive multi-threading to fetch data for ~2,775 stocks efficiently. Each script is optimized with specific thread counts and timeout values based on endpoint characteristics and observed rate limits.
+
+<Warning>
+Improper threading configuration can lead to API rate limits (HTTP 429), connection timeouts, or IP blocking. Follow the configurations documented here.
+</Warning>
+
+---
+
+## Thread Configuration by Endpoint
+
+Each script uses different thread counts optimized for the specific endpoint:
+
+| Script | Threads | Timeout | Rationale |
+|--------|---------|---------|----------|
+| `fetch_company_filings.py` | **20** | 10s | Dual-endpoint fetches (2 requests per stock) |
+| `fetch_new_announcements.py` | **40** | 10s | Small payloads, fast responses |
+| `fetch_advanced_indicators.py` | **50** | 10s | Lightweight data, high throughput |
+| `fetch_market_news.py` | **15** | 10s | Rate-sensitive endpoint (429 errors observed) |
+| `fetch_all_ohlcv.py` | **15** | 15s | Large historical data, chunked requests |
+| `fetch_fundamental_data.py` | **N/A** | 30s | Sequential batching (100 ISINs per batch) |
+
+<Tip>
+Thread counts were determined through production testing. Increasing threads beyond these values results in rate limiting or connection errors.
+</Tip>
+
+---
+
+## Detailed Thread Analysis
+
+### High Concurrency (40-50 threads)
+
+**Scripts:**
+- `fetch_new_announcements.py` - 40 threads
+- `fetch_advanced_indicators.py` - 50 threads
+
+**Why it works:**
+- Small request/response payloads
+- Stateless endpoints
+- Fast API response times (under 500ms)
+- No observed rate limiting
+
+**Configuration:**
+
+```python
+MAX_THREADS = 50  # Fast parallel execution
+
+with ThreadPoolExecutor(max_workers=MAX_THREADS) as executor:
+    future_to_stock = {
+        executor.submit(fetch_indicators, stock): stock 
+        for stock in master_list
+    }
+    
+    for future in as_completed(future_to_stock):
+        res = future.result()
+        # Process result
+```
+
+**Performance:**
+- Completes 2,775 stocks in ~3-5 minutes
+- Success rate: >99%
+- Minimal retries needed
+
+---
+
+### Medium Concurrency (15-20 threads)
+
+**Scripts:**
+- `fetch_company_filings.py` - 20 threads
+- `fetch_market_news.py` - 15 threads
+- `fetch_all_ohlcv.py` - 15 threads
+
+**Why limited:**
+- Larger response payloads
+- Multiple requests per stock (filings: 2 endpoints)
+- Rate-sensitive APIs (news endpoint)
+- Historical data chunking (OHLCV)
+
+**Configuration:**
+
+```python
+MAX_THREADS = 20  # Fast with 20 threads
+
+with ThreadPoolExecutor(max_workers=MAX_THREADS) as executor:
+    future_to_stock = {
+        executor.submit(fetch_filings, item): item["Symbol"] 
+        for item in stock_list
+    }
+    
+    count = 0
+    for future in as_completed(future_to_stock):
+        count += 1
+        res = future.result()
+        
+        if count % 100 == 0:
+            print(f"[{count}/{total}] completed")
+```
+
+**Company Filings Specific:**
+
+Makes 2 API calls per stock (hybrid fetch):
+
+```python
+# Endpoint 1: Legacy filings
+url1 = "https://ow-static-scanx.dhan.co/staticscanx/company_filings"
+res1 = requests.post(url1, json=payload1, headers=headers, timeout=10)
+
+# Endpoint 2: LODR filings
+url2 = "https://ow-static-scanx.dhan.co/staticscanx/lodr"
+res2 = requests.post(url2, json=payload2, headers=headers, timeout=10)
+
+# Merge and deduplicate results
+```
+
+With 20 threads and 2 requests each, actual concurrent requests ≈ 40.
+
+**Performance:**
+- Filings: ~8-12 minutes for 2,775 stocks
+- News: ~10-15 minutes for 2,775 stocks
+- OHLCV: ~30 minutes for 2,775 stocks (chunked historical data)
+
+---
+
+### Sequential with Batching
+
+**Script:**
+- `fetch_fundamental_data.py`
+
+**Why sequential:**
+- Endpoint supports batch requests (100 ISINs per call)
+- More efficient than parallel single-ISIN requests
+- Prevents overwhelming the endpoint
+
+**Configuration:**
+
+```python
+batch_size = 100
+
+for i in range(0, total_isins, batch_size):
+    batch_isins = all_isins[i:i + batch_size]
+    
+    payload = {
+        "data": {
+            "isins": batch_isins  # 100 ISINs at once
+        }
+    }
+    
+    response = requests.post(api_url, json=payload, headers=headers, timeout=30)
+    
+    # Be polite to the server
+    time.sleep(0.5)  # 500ms delay between batches
+```
+
+**Performance:**
+- Completes 2,775 stocks in ~15-20 batches
+- Total time: ~2-3 minutes
+- Success rate: >99.5%
+
+<Note>
+Batching is 10x faster than parallel single-ISIN requests for this endpoint.
+</Note>
+
+---
+
+## Timeout Configuration
+
+### Timeout Values
+
+| Timeout | Use Case | Scripts |
+|---------|----------|----------|
+| **10s** | Standard API calls | Most fetch scripts |
+| **15s** | Large responses (OHLCV, NSE CSVs) | `fetch_all_ohlcv.py`, `fetch_complete_price_bands.py` |
+| **30s** | Batch fundamental data | `fetch_fundamental_data.py` |
+
+### Why Timeouts Matter
+
+```python
+# Without timeout - can hang indefinitely
+response = requests.post(url, json=payload)  # BAD
+
+# With timeout - fails fast
+response = requests.post(url, json=payload, timeout=10)  # GOOD
+```
+
+**Timeout failure handling:**
+
+```python
+try:
+    response = requests.post(api_url, json=payload, headers=headers, timeout=10)
+    if response.status_code == 200:
+        # Process response
+        return "success"
+except requests.Timeout:
+    return "timeout"
+except Exception as e:
+    return "error"
+```
+
+---
+
+## Rate Limit Handling
+
+### HTTP 429 Detection
+
+Only the **Market News API** shows rate limiting behavior:
+
+```python
+if response.status_code == 429:
+    time.sleep(2)  # 2-second backoff
+    return "rate_limit"
+```
+
+**Why 429 occurs:**
+- Too many requests from same IP in short window
+- Burst traffic during parallel execution
+
+**Mitigation:**
+- Limited to 15 threads (not 40-50 like other endpoints)
+- 2-second backoff on 429 response
+- Automatic retry in next run
+
+### Exponential Backoff (Best Practice)
+
+For production implementations, consider exponential backoff:
+
+```python
+import time
+
+def fetch_with_retry(url, payload, max_retries=3):
+    for attempt in range(max_retries):
+        try:
+            response = requests.post(url, json=payload, timeout=10)
+            
+            if response.status_code == 200:
+                return response.json()
+            
+            if response.status_code == 429:
+                # Exponential backoff: 2s, 4s, 8s
+                wait_time = 2 ** attempt
+                print(f"Rate limited. Waiting {wait_time}s...")
+                time.sleep(wait_time)
+                continue
+            
+            return None
+            
+        except requests.Timeout:
+            if attempt < max_retries - 1:
+                time.sleep(1)
+                continue
+            return None
+    
+    return None
+```
+
+---
+
+## Batch Delays
+
+### Inter-batch Sleep
+
+**Fundamental Data:**
+
+```python
+time.sleep(0.5)  # 500ms delay between batches
+```
+
+**Why needed:**
+- Be polite to server
+- Prevent triggering rate limits
+- Smooth out request spikes
+
+**Effect:**
+- Adds ~10-15 seconds total to runtime
+- Prevents API throttling
+- Improves overall reliability
+
+### No Delays for Threaded Scripts
+
+Threaded scripts (announcements, indicators, etc.) don't use inter-request delays because:
+
+- ThreadPoolExecutor naturally staggers requests
+- Individual timeouts provide natural pacing
+- No rate limiting observed at current thread counts
+
+---
+
+## Progress Monitoring
+
+### Real-time Progress Updates
+
+All multi-threaded scripts show progress:
+
+```python
+if count % 100 == 0 or count == total:
+    elapsed = time.time() - start_time
+    print(f"[{count}/{total}] | Success: {success_count} | "
+          f"Errors: {error_count} | Elapsed: {elapsed:.1f}s")
+```
+
+**Example output:**
+
+```
+[100/2775] | Success: 98 | Errors: 2 | Elapsed: 45.2s
+[200/2775] | Success: 197 | Errors: 3 | Elapsed: 89.7s
+[300/2775] | Success: 295 | Errors: 5 | Elapsed: 134.1s
+```
+
+---
+
+## Retry Strategies
+
+### Implicit Retry (Re-run Script)
+
+Most scripts use a simple retry strategy:
+
+```python
+# Skip if file already exists and has data
+if os.path.exists(output_path) and os.path.getsize(output_path) > 10:
+    return "skipped"
+```
+
+**To force refresh:**
+
+```python
+FORCE_UPDATE = True  # Set in script configuration
+
+if os.path.exists(output_path) and not FORCE_UPDATE:
+    return "skipped"
+```
+
+### No Automatic Retry
+
+Scripts do **NOT** automatically retry failed requests within the same run because:
+
+- Keeps code simple and predictable
+- Failures are often due to missing data (not transient errors)
+- Re-running the script is sufficient for transient failures
+
+**Failed requests handling:**
+
+```python
+try:
+    response = requests.post(api_url, json=payload, timeout=10)
+    if response.status_code == 200:
+        # Process and save
+        return "success"
+    else:
+        return f"http_{response.status_code}"
+except Exception as e:
+    return "error"
+```
+
+Failed stocks are logged but not retried. Re-run the script to retry failures.
+
+---
+
+## Best Practices
+
+<Check>
+**Use documented thread counts** - these are optimized through production testing.
+</Check>
+
+<Check>
+**Always set timeouts** - prevents hanging on slow/dead connections.
+</Check>
+
+<Check>
+**Monitor progress** - print updates every 50-100 stocks to track execution.
+</Check>
+
+<Check>
+**Handle 429 gracefully** - implement backoff for rate-sensitive endpoints.
+</Check>
+
+<Check>
+**Batch when possible** - 100 ISINs per batch is 10x faster than individual requests.
+</Check>
+
+<Check>
+**Add inter-batch delays** - 500ms sleep prevents triggering rate limits.
+</Check>
+
+<Check>
+**Skip existing files** - avoid re-fetching unless FORCE_UPDATE is enabled.
+</Check>
+
+<Check>
+**Log all failures** - track error counts to identify systemic issues.
+</Check>
+
+---
+
+## Performance Benchmarks
+
+### Pipeline Completion Times
+
+| Script | Thread Count | Stocks | Avg Time | Req/Second |
+|--------|--------------|--------|----------|------------|
+| Advanced Indicators | 50 | 2,775 | 3-5 min | ~9-15 |
+| Announcements | 40 | 2,775 | 4-6 min | ~8-12 |
+| Company Filings | 20 | 2,775 | 8-12 min | ~4-6 |
+| Market News | 15 | 2,775 | 10-15 min | ~3-5 |
+| OHLCV (Historical) | 15 | 2,775 | 30-40 min | ~1-2 |
+| Fundamental Data | Batch | 2,775 | 2-3 min | ~15-20 |
+
+**Full pipeline (16 scripts):** ~4 minutes (excluding optional OHLCV)
+
+**With lifetime OHLCV:** ~35 minutes total
+
+---
+
+## Troubleshooting
+
+### Too Many Timeouts
+
+**Symptoms:**
+- High error count
+- "Timeout" messages in logs
+
+**Solutions:**
+1. Reduce thread count by 25-50%
+2. Increase timeout value (10s → 15s)
+3. Check network connectivity
+
+### HTTP 429 Rate Limits
+
+**Symptoms:**
+- "rate_limit" in error messages
+- Sudden spike in failures
+
+**Solutions:**
+1. Reduce thread count (e.g., 40 → 20)
+2. Add delays between requests
+3. Implement exponential backoff
+4. Wait 5-10 minutes before retrying
+
+### Incomplete Data
+
+**Symptoms:**
+- Success count < total stocks
+- Missing JSON files for some symbols
+
+**Solutions:**
+1. Check error_count in final report
+2. Re-run script (skips existing files)
+3. Enable FORCE_UPDATE to refresh all
+4. Check if endpoint is down for specific stocks
+
+### Memory Issues
+
+**Symptoms:**
+- Script crashes on large datasets
+- "MemoryError" exceptions
+
+**Solutions:**
+1. Reduce thread count to limit concurrent memory usage
+2. Process in smaller batches
+3. Free memory between batches
+
+```python
+import gc
+
+for batch in batches:
+    process_batch(batch)
+    gc.collect()  # Force garbage collection
+```
+
+---
+
+## Optimization Tips
+
+<Tip>
+**Incremental Updates**: Use file existence checks to skip already-fetched data:
+
+```python
+if os.path.exists(output_path) and os.path.getsize(output_path) > 10:
+    return "skipped"
+```
+</Tip>
+
+<Tip>
+**Connection Pooling**: Reuse HTTP sessions for better performance:
+
+```python
+session = requests.Session()
+response = session.post(url, json=payload, timeout=10)
+```
+</Tip>
+
+<Tip>
+**Batch Deduplication**: For hybrid endpoints (company filings), deduplicate in memory before saving:
+
+```python
+unique_map = {}
+for entry in combined:
+    key = entry.get("news_id") or f"{entry['date']}_{entry['caption']}"
+    if key not in unique_map:
+        unique_map[key] = entry
+```
+</Tip>
+
+<Tip>
+**Monitor System Resources**: Watch CPU and memory during execution to fine-tune thread counts.
+</Tip>

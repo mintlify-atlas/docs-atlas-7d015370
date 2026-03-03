@@ -1,0 +1,757 @@
+---
+title: Field Reference
+description: Complete reference for all 86 fields in the output JSON
+---
+
+## Overview
+
+Each stock in `all_stocks_fundamental_analysis.json.gz` contains **86 fields** organized into 13 categories.
+
+**Total Data Points**: 2,775 stocks × 86 fields = **238,950 data points**
+
+---
+
+## 1. Identity & Classification
+
+Basic identification and sector information for each stock.
+
+<ParamField path="Symbol" type="string" required>
+  Stock trading symbol (e.g., `RELIANCE`, `TCS`, `INFY`)
+</ParamField>
+
+<ParamField path="Name" type="string">
+  Full company name
+  
+  **Example**: `"Reliance Industries Limited"`
+</ParamField>
+
+<ParamField path="Listing Date" type="string">
+  Date when the stock was first listed on NSE
+  
+  **Format**: `DD-MMM-YYYY`
+  
+  **Example**: `"29-Nov-1977"`
+  
+  **Source**: NSE Archives CSV
+</ParamField>
+
+<ParamField path="Basic Industry" type="string">
+  Granular industry classification
+  
+  **Example**: `"Refineries & Marketing"`
+</ParamField>
+
+<ParamField path="Sector" type="string">
+  Broad sector classification
+  
+  **Example**: `"Oil, Gas & Consumable Fuels"`
+</ParamField>
+
+<ParamField path="Index" type="string">
+  Comma-separated list of indices the stock is part of
+  
+  **Example**: `"NIFTY 50, NIFTY 100, NIFTY ENERGY"`
+  
+  **Value**: `"N/A"` if not part of any tracked index
+</ParamField>
+
+---
+
+## 2. Fundamentals (Quarterly)
+
+Quarterly financial metrics with sequential and year-over-year comparisons.
+
+<AccordionGroup>
+  <Accordion title="Quarter Identification" icon="calendar">
+    <ParamField path="Latest Quarter" type="string">
+      Identifier for the most recent reported quarter
+      
+      **Format**: `"Q3FY24"`, `"Q4FY23"`
+      
+      **Example**: `"Q3FY25"`
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="Net Profit (₹ Cr.)" icon="indian-rupee-sign">
+    <ParamField path="Net Profit Latest Quarter" type="number">
+      Net profit for the most recent quarter (in Crores)
+    </ParamField>
+    
+    <ParamField path="Net Profit Previous Quarter" type="number">
+      Net profit for Q-1
+    </ParamField>
+    
+    <ParamField path="Net Profit 2 Quarters Back" type="number">
+      Net profit for Q-2
+    </ParamField>
+    
+    <ParamField path="Net Profit 3 Quarters Back" type="number">
+      Net profit for Q-3
+    </ParamField>
+    
+    <ParamField path="Net Profit Last Year Quarter" type="number">
+      Net profit for the same quarter last year (for YoY comparison)
+    </ParamField>
+    
+    <ParamField path="QoQ % Net Profit Latest" type="number">
+      Quarter-over-Quarter percentage change
+      
+      **Formula**: `((Latest - Previous) / |Previous|) × 100`
+      
+      **Example**: `15.4` (15.4% growth)
+    </ParamField>
+    
+    <ParamField path="YoY % Net Profit Latest" type="number">
+      Year-over-Year percentage change
+      
+      **Formula**: `((Latest - Last Year Quarter) / |Last Year Quarter|) × 100`
+      
+      **Example**: `24.7` (24.7% growth)
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="Earnings Per Share (EPS)" icon="coins">
+    <ParamField path="EPS Latest Quarter" type="number">
+      EPS for the most recent quarter
+    </ParamField>
+    
+    <ParamField path="EPS Previous Quarter" type="number">
+      EPS for Q-1
+    </ParamField>
+    
+    <ParamField path="EPS 2 Quarters Back" type="number">
+      EPS for Q-2
+    </ParamField>
+    
+    <ParamField path="EPS 3 Quarters Back" type="number">
+      EPS for Q-3
+    </ParamField>
+    
+    <ParamField path="EPS Last Year Quarter" type="number">
+      EPS for the same quarter last year
+    </ParamField>
+    
+    <ParamField path="QoQ % EPS Latest" type="number">
+      Quarter-over-Quarter percentage change in EPS
+    </ParamField>
+    
+    <ParamField path="YoY % EPS Latest" type="number">
+      Year-over-Year percentage change in EPS
+    </ParamField>
+    
+    <ParamField path="EPS Last Year" type="number">
+      Annual EPS for the previous fiscal year
+    </ParamField>
+    
+    <ParamField path="EPS 2 Years Back" type="number">
+      Annual EPS from 2 years ago
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="Sales / Revenue (₹ Cr.)" icon="chart-line">
+    <ParamField path="Sales Latest Quarter" type="number">
+      Revenue for the most recent quarter (in Crores)
+    </ParamField>
+    
+    <ParamField path="Sales Previous Quarter" type="number">
+      Revenue for Q-1
+    </ParamField>
+    
+    <ParamField path="Sales 2 Quarters Back" type="number">
+      Revenue for Q-2
+    </ParamField>
+    
+    <ParamField path="Sales 3 Quarters Back" type="number">
+      Revenue for Q-3
+    </ParamField>
+    
+    <ParamField path="Sales Last Year Quarter" type="number">
+      Revenue for the same quarter last year
+    </ParamField>
+    
+    <ParamField path="QoQ % Sales Latest" type="number">
+      Quarter-over-Quarter percentage change in revenue
+    </ParamField>
+    
+    <ParamField path="YoY % Sales Latest" type="number">
+      Year-over-Year percentage change in revenue
+    </ParamField>
+    
+    <ParamField path="Sales Growth 5 Years(%)" type="number">
+      Compound Annual Growth Rate (CAGR) over 5 years
+      
+      **Formula**: `((Current Annual Sales / Sales 5 Years Ago) ^ (1/5) - 1) × 100`
+      
+      **Example**: `12.3` (12.3% CAGR)
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="Operating Profit Margin (OPM %)" icon="percent">
+    <ParamField path="OPM Latest Quarter" type="number">
+      Operating profit margin for the most recent quarter
+    </ParamField>
+    
+    <ParamField path="OPM Previous Quarter" type="number">
+      OPM for Q-1
+    </ParamField>
+    
+    <ParamField path="OPM 2 Quarters Back" type="number">
+      OPM for Q-2
+    </ParamField>
+    
+    <ParamField path="OPM 3 Quarters Back" type="number">
+      OPM for Q-3
+    </ParamField>
+    
+    <ParamField path="OPM Last Year Quarter" type="number">
+      OPM for the same quarter last year
+    </ParamField>
+    
+    <ParamField path="QoQ % OPM Latest" type="number">
+      Quarter-over-Quarter percentage change in OPM
+    </ParamField>
+    
+    <ParamField path="YoY % OPM Latest" type="number">
+      Year-over-Year percentage change in OPM
+    </ParamField>
+    
+    <ParamField path="OPM TTM(%)" type="number">
+      Trailing Twelve Months (TTM) operating profit margin
+    </ParamField>
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## 3. Valuation Ratios
+
+Key valuation and profitability metrics.
+
+<ParamField path="Market Cap(Cr.)" type="number">
+  Market capitalization in Crores of Rupees
+  
+  **Example**: `150000.5` (₹1.5 Lakh Crore)
+</ParamField>
+
+<ParamField path="Stock Price(₹)" type="number">
+  Current market price (Last Traded Price)
+  
+  **Source**: Live snapshot from Dhan API
+  
+  **Example**: `2450.75`
+</ParamField>
+
+<ParamField path="P/E" type="number">
+  Price-to-Earnings ratio
+  
+  **Example**: `25.4`
+  
+  **Interpretation**: Stock trades at 25.4× its annual earnings
+</ParamField>
+
+<ParamField path="Forward P/E" type="number">
+  Forward Price-to-Earnings ratio (estimated based on latest quarter annualized)
+  
+  **Formula**: `P/E × (TTM EPS / Annualized Latest Quarter EPS)`
+  
+  **Example**: `22.1`
+</ParamField>
+
+<ParamField path="Historical P/E 5" type="number">
+  5-year average P/E ratio
+  
+  **Current Status**: `0.0` (not yet implemented)
+</ParamField>
+
+<ParamField path="PEG" type="number">
+  Price/Earnings to Growth ratio
+  
+  **Formula**: `P/E ÷ YoY EPS Growth %`
+  
+  **Example**: `1.2`
+  
+  **Interpretation**: 
+  - `< 1`: Potentially undervalued
+  - `= 1`: Fairly valued
+  - `> 1`: Potentially overvalued
+</ParamField>
+
+<ParamField path="ROE(%)" type="number">
+  Return on Equity
+  
+  **Example**: `18.5` (18.5% ROE)
+</ParamField>
+
+<ParamField path="ROCE(%)" type="number">
+  Return on Capital Employed
+  
+  **Example**: `21.3` (21.3% ROCE)
+</ParamField>
+
+<ParamField path="D/E" type="number">
+  Debt-to-Equity ratio
+  
+  **Formula**: `Non-Current Liabilities ÷ Total Equity`
+  
+  **Example**: `0.45`
+  
+  **Interpretation**:
+  - `< 0.5`: Conservative leverage
+  - `0.5-1.0`: Moderate leverage
+  - `> 1.0`: High leverage
+</ParamField>
+
+---
+
+## 4. Ownership & Float
+
+Institutional ownership and free float data.
+
+<ParamField path="FII % change QoQ" type="number">
+  Quarterly change in Foreign Institutional Investor holding
+  
+  **Example**: `1.2` (FII holding increased by 1.2%)
+  
+  **Negative values**: FII selling
+</ParamField>
+
+<ParamField path="DII % change QoQ" type="number">
+  Quarterly change in Domestic Institutional Investor holding
+  
+  **Example**: `-0.5` (DII holding decreased by 0.5%)
+</ParamField>
+
+<ParamField path="Free Float(%)" type="number">
+  Percentage of shares available for public trading
+  
+  **Formula**: `100 - Promoter Holding %`
+  
+  **Example**: `45.2` (45.2% free float)
+</ParamField>
+
+<ParamField path="Float Shares(Cr.)" type="number">
+  Number of shares in free float (in Crores)
+  
+  **Formula**: `(Market Cap ÷ Stock Price) × (Free Float % ÷ 100)`
+  
+  **Example**: `12.5` (12.5 Crore shares)
+</ParamField>
+
+---
+
+## 5. Technical Indicators
+
+Technical analysis metrics and signals.
+
+<ParamField path="RSI (14)" type="number">
+  14-period Relative Strength Index
+  
+  **Range**: 0-100
+  
+  **Interpretation**:
+  - `< 30`: Oversold
+  - `30-70`: Neutral
+  - `> 70`: Overbought
+  
+  **Example**: `62.5`
+</ParamField>
+
+<ParamField path="SMA Status" type="string">
+  Position relative to key Simple Moving Averages with percentage distance
+  
+  **Format**: `"SMA {period}: {Above|Below} ({percentage}%) | ..."`
+  
+  **Example**: `"SMA 20: Above (4.9%) | SMA 50: Above (24.1%)"`
+  
+  **Tracked SMAs**: 20, 50, 200
+</ParamField>
+
+<ParamField path="EMA Status" type="string">
+  Position relative to key Exponential Moving Averages with percentage distance
+  
+  **Format**: `"EMA {period}: {Above|Below} ({percentage}%) | ..."`
+  
+  **Example**: `"EMA 20: Above (6.3%) | EMA 200: Above (72.6%)"`
+  
+  **Tracked EMAs**: 20, 50, 200
+</ParamField>
+
+<ParamField path="Technical Sentiment" type="string">
+  Summary of key technical indicators
+  
+  **Format**: `"RSI: {Neutral|Bullish|Bearish} | MACD: {Neutral|Bullish|Bearish}"`
+  
+  **Example**: `"RSI: Neutral | MACD: Bearish"`
+</ParamField>
+
+<ParamField path="Pivot Point" type="string">
+  Classic Pivot Point for the current session
+  
+  **Example**: `"245.50"`
+  
+  **Value**: `"N/A"` if not available
+</ParamField>
+
+---
+
+## 6. Price Performance
+
+Historical returns and price ranges.
+
+<ParamField path="1 Day Returns(%)" type="number">
+  Today's percentage change
+  
+  **Example**: `2.3` (up 2.3%)
+</ParamField>
+
+<ParamField path="1 Week Returns(%)" type="number">
+  7-day percentage change
+</ParamField>
+
+<ParamField path="1 Month Returns(%)" type="number">
+  30-day percentage change
+</ParamField>
+
+<ParamField path="3 Month Returns(%)" type="number">
+  90-day percentage change
+</ParamField>
+
+<ParamField path="6 Month Returns(%)" type="number">
+  6-month percentage change
+</ParamField>
+
+<ParamField path="1 Year Returns(%)" type="number">
+  12-month percentage change
+</ParamField>
+
+<ParamField path="% from 52W High" type="number">
+  Distance from 52-week high
+  
+  **Formula**: `((Current Price - 52W High) ÷ 52W High) × 100`
+  
+  **Example**: `-12.5` (12.5% below 52W high)
+  
+  **Interpretation**: Always negative or zero
+</ParamField>
+
+<ParamField path="% from 52W Low" type="number">
+  Distance from 52-week low
+  
+  **Example**: `45.2` (45.2% above 52W low)
+</ParamField>
+
+<ParamField path="% from ATH" type="number">
+  Distance from All-Time High
+  
+  **Requires**: `ohlcv_data/` directory
+  
+  **Example**: `-25.3` (25.3% below ATH)
+</ParamField>
+
+<ParamField path="Gap Up %" type="number">
+  Today's opening gap percentage
+  
+  **Formula**: `((Today Open - Yesterday Close) ÷ Yesterday Close) × 100`
+  
+  **Example**: `1.5` (1.5% gap up)
+  
+  **Current Status**: `0.0` (not yet implemented)
+</ParamField>
+
+<ParamField path="Day Range(%)" type="number">
+  Intraday high-low spread
+  
+  **Formula**: `((Day High - Day Low) ÷ Day Low) × 100`
+  
+  **Example**: `3.2` (3.2% intraday range)
+</ParamField>
+
+---
+
+## 7. Volume & Liquidity
+
+Volume metrics and liquidity indicators.
+
+<ParamField path="RVOL" type="number">
+  Relative Volume (today's volume vs 20-day average)
+  
+  **Formula**: `Today's Volume ÷ 20-Day Average Volume`
+  
+  **Example**: `1.8` (80% higher than average)
+  
+  **Interpretation**:
+  - `< 1`: Below average volume
+  - `= 1`: Average volume
+  - `> 1`: Above average volume
+  
+  **Requires**: `ohlcv_data/` directory
+</ParamField>
+
+<ParamField path="200 Days EMA Volume" type="number">
+  200-day Exponential Moving Average of daily volume
+  
+  **Requires**: `ohlcv_data/` directory
+</ParamField>
+
+<ParamField path="% from 52W High 200 Days EMA Volume" type="number">
+  Volume trend vs peak volume trend
+  
+  **Requires**: `ohlcv_data/` directory
+</ParamField>
+
+<ParamField path="Daily Rupee Turnover 20(Cr.)" type="number">
+  20-day average daily turnover in Crores
+  
+  **Formula**: `Average(Price × Volume) over 20 days`
+</ParamField>
+
+<ParamField path="Daily Rupee Turnover 50(Cr.)" type="number">
+  50-day average daily turnover in Crores
+</ParamField>
+
+<ParamField path="Daily Rupee Turnover 100(Cr.)" type="number">
+  100-day average daily turnover in Crores
+</ParamField>
+
+<ParamField path="30 Days Average Rupee Volume(Cr.)" type="number">
+  30-day average daily turnover in Crores
+</ParamField>
+
+---
+
+## 8. Volatility
+
+Average Daily Range (ADR) over different periods.
+
+<ParamField path="5 Days MA ADR(%)" type="number">
+  5-day Moving Average of Average Daily Range
+  
+  **Formula**: `Average((Day High - Day Low) ÷ Day Low) × 100` over 5 days
+  
+  **Requires**: `ohlcv_data/` directory
+</ParamField>
+
+<ParamField path="14 Days MA ADR(%)" type="number">
+  14-day Moving Average of Average Daily Range
+</ParamField>
+
+<ParamField path="20 Days MA ADR(%)" type="number">
+  20-day Moving Average of Average Daily Range
+</ParamField>
+
+<ParamField path="30 Days MA ADR(%)" type="number">
+  30-day Moving Average of Average Daily Range
+</ParamField>
+
+<Note>
+  **Higher ADR** = More volatile (larger intraday swings)
+  
+  **Lower ADR** = Less volatile (smaller intraday swings)
+</Note>
+
+---
+
+## 9. Circuit & Price Bands
+
+<ParamField path="Circuit Limit" type="string">
+  Current circuit limit band percentage
+  
+  **Possible Values**: `2%`, `5%`, `10%`, `20%`
+  
+  **Example**: `"20%"`
+  
+  **Source**: NSE price bands data
+</ParamField>
+
+---
+
+## 10. Earnings Tracking
+
+Post-earnings performance metrics.
+
+<ParamField path="Quarterly Results Date" type="string">
+  Date of the latest financial results filing
+  
+  **Format**: `YYYY-MM-DD`
+  
+  **Example**: `"2024-11-08"`
+  
+  **Source**: Company filings
+</ParamField>
+
+<ParamField path="Returns since Earnings(%)" type="number">
+  Percentage change from pre-earnings close to current price
+  
+  **Formula**: `((Current Price - Pre-Earnings Close) ÷ Pre-Earnings Close) × 100`
+  
+  **Example**: `12.5` (12.5% gain since results)
+  
+  **Requires**: `ohlcv_data/` + `company_filings/`
+</ParamField>
+
+<ParamField path="Max Returns since Earnings(%)" type="number">
+  Peak percentage gain since results day
+  
+  **Example**: `18.7` (peaked at 18.7% gain)
+  
+  **Use Case**: Identify if stock has already made its post-earnings move
+</ParamField>
+
+---
+
+## 11. Event Markers
+
+Visual indicators for important corporate events and surveillance actions.
+
+<ParamField path="Event Markers" type="string">
+  Pipe-separated list of event icons and descriptions
+  
+  **Format**: `"{Icon}: {Description} | {Icon}: {Description}"`
+  
+  **Example**: `"📊: Results Recently Out | 💸: Dividend (15-Mar)"`
+  
+  **Value**: `"N/A"` if no events
+  
+  See [Event Markers](/data/event-markers) for full list of icons and triggers.
+</ParamField>
+
+---
+
+## 12. Recent Announcements (Regulatory)
+
+Top 5 regulatory filings from company.
+
+<ParamField path="Recent Announcements" type="array">
+  Array of regulatory filing objects
+  
+  **Max Items**: 5
+  
+  **Source**: Hybrid from LODR + Legacy endpoints
+  
+  ```json
+  [
+    {
+      "Date": "2024-11-08 14:30:00",
+      "Headline": "Outcome of Board Meeting - Approval of Quarterly Results",
+      "URL": "https://www.example.com/filing.pdf"
+    }
+  ]
+  ```
+</ParamField>
+
+<ResponseField name="Recent Announcements Item" type="object">
+  <Expandable title="properties">
+    <ResponseField name="Date" type="string">
+      Timestamp of the filing
+      
+      **Format**: `YYYY-MM-DD HH:MM:SS`
+    </ResponseField>
+    
+    <ResponseField name="Headline" type="string">
+      Filing caption/headline (cleaned)
+    </ResponseField>
+    
+    <ResponseField name="URL" type="string">
+      Direct link to PDF filing
+      
+      **Value**: `"N/A"` if not available
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## 13. News Feed (Media)
+
+Top 5 real-time news items with AI sentiment analysis.
+
+<ParamField path="News Feed" type="array">
+  Array of news objects with sentiment
+  
+  **Max Items**: 5
+  
+  **Source**: Dhan News API
+  
+  ```json
+  [
+    {
+      "Title": "Company XYZ announces expansion plans",
+      "Sentiment": "positive",
+      "Date": 1699459200
+    }
+  ]
+  ```
+</ParamField>
+
+<ResponseField name="News Feed Item" type="object">
+  <Expandable title="properties">
+    <ResponseField name="Title" type="string">
+      News headline
+    </ResponseField>
+    
+    <ResponseField name="Sentiment" type="string">
+      AI-analyzed sentiment
+      
+      **Possible Values**: `"positive"`, `"negative"`, `"neutral"`
+    </ResponseField>
+    
+    <ResponseField name="Date" type="number">
+      Unix timestamp of publication
+      
+      **Example**: `1699459200`
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## Field Type Summary
+
+| Type | Count | Examples |
+|------|-------|----------|
+| **String** | 12 | Symbol, Name, Latest Quarter, SMA Status |
+| **Number (Financial)** | 45 | Net Profit, EPS, Sales, OPM (all quarters + changes) |
+| **Number (Valuation)** | 9 | Market Cap, P/E, ROE, ROCE, D/E |
+| **Number (Technical)** | 13 | RSI, Returns, % from 52W High, ADR |
+| **Number (Volume)** | 5 | RVOL, Turnover (various periods) |
+| **Array** | 2 | Recent Announcements, News Feed |
+| **Total** | **86** | |
+
+---
+
+## Example Stock Object
+
+```json
+{
+  "Symbol": "RELIANCE",
+  "Name": "Reliance Industries Limited",
+  "Listing Date": "29-Nov-1977",
+  "Basic Industry": "Refineries & Marketing",
+  "Sector": "Oil, Gas & Consumable Fuels",
+  "Market Cap(Cr.)": 1650000.0,
+  "Latest Quarter": "Q3FY25",
+  "Net Profit Latest Quarter": 16500.0,
+  "QoQ % Net Profit Latest": 5.2,
+  "YoY % Net Profit Latest": 12.8,
+  "Stock Price(₹)": 2450.75,
+  "P/E": 25.4,
+  "ROE(%)": 14.2,
+  "RSI (14)": 62.5,
+  "1 Month Returns(%)": 8.3,
+  "Event Markers": "📊: Results Recently Out | 💸: Dividend (15-Mar)",
+  "Recent Announcements": [
+    {
+      "Date": "2024-11-08 14:30:00",
+      "Headline": "Outcome of Board Meeting",
+      "URL": "https://example.com/filing.pdf"
+    }
+  ],
+  "News Feed": [
+    {
+      "Title": "Reliance announces new venture",
+      "Sentiment": "positive",
+      "Date": 1699459200
+    }
+  ]
+}
+```

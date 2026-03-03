@@ -1,0 +1,786 @@
+---
+title: 'Dhan API Endpoints'
+description: 'Complete reference for all Dhan ScanX API endpoints used in the EDL Pipeline'
+---
+
+## Overview
+
+The EDL Pipeline integrates with multiple Dhan ScanX API endpoints to fetch comprehensive market data. All endpoints use `POST` method with JSON payloads unless specified otherwise.
+
+## Authentication & Headers
+
+All Dhan API requests use standardized headers from `pipeline_utils.py`:
+
+```python
+headers = {
+    "Content-Type": "application/json",
+    "User-Agent": "<Random User-Agent>",
+    "Accept": "application/json, text/plain, */*",
+    # Optional for some endpoints:
+    "Origin": "https://scanx.dhan.co",
+    "Referer": "https://scanx.dhan.co/"
+}
+```
+
+The pipeline rotates between 5 different User-Agent strings to avoid detection:
+- Chrome on Windows 10
+- Chrome on macOS
+- Chrome on Linux
+- Firefox on Windows
+- Safari on macOS
+
+<Tip>
+Headers with Origin/Referer are required for OHLCV endpoints but optional for market data endpoints.
+</Tip>
+
+---
+
+## Market Data Endpoints
+
+### Full Market Data
+
+<ParamField path="URL" type="string">
+  `https://ow-scanx-analytics.dhan.co/customscan/fetchdt`
+</ParamField>
+
+<ParamField path="Method" type="string">
+  POST
+</ParamField>
+
+<ParamField path="Script" type="string">
+  `fetch_dhan_data.py`
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `dhan_data_response.json` + `master_isin_map.json`
+</ParamField>
+
+Retrieves all ~2,775 NSE stocks in a single call with comprehensive market data.
+
+**Request Payload:**
+
+```json
+{
+  "data": {
+    "type": "full",
+    "whichpage": "nse_total_market",
+    "filters": [],
+    "sort": "Mcap",
+    "sorder": "desc",
+    "count": 5000,
+    "page": 1
+  }
+}
+```
+
+<ResponseField name="data" type="array">
+  Array of stock objects containing Symbol, Name, ISIN, Sid, Market Cap, Price, Volume, and other market metrics
+</ResponseField>
+
+**cURL Example:**
+
+```bash
+curl -X POST https://ow-scanx-analytics.dhan.co/customscan/fetchdt \
+  -H "Content-Type: application/json" \
+  -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" \
+  -d '{
+    "data": {
+      "type": "full",
+      "whichpage": "nse_total_market",
+      "filters": [],
+      "sort": "Mcap",
+      "sorder": "desc",
+      "count": 5000,
+      "page": 1
+    }
+  }'
+```
+
+---
+
+### Fundamental Data (Results & Ratios)
+
+<ParamField path="URL" type="string">
+  `https://open-web-scanx.dhan.co/scanx/fundamental`
+</ParamField>
+
+<ParamField path="Method" type="string">
+  POST
+</ParamField>
+
+<ParamField path="Script" type="string">
+  `fetch_fundamental_data.py`
+</ParamField>
+
+<ParamField path="Timeout" type="string">
+  30 seconds
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `fundamental_data.json` (35 MB)
+</ParamField>
+
+Fetches quarterly results, ratios, and financial metrics for stocks. Supports batch requests with up to 100 ISINs per call.
+
+**Request Payload (Single ISIN):**
+
+```json
+{
+  "data": {
+    "isin": "INE002A01018"
+  }
+}
+```
+
+**Request Payload (Batch - up to 100 ISINs):**
+
+```json
+{
+  "data": {
+    "isins": [
+      "INE002A01018",
+      "INE040A01034",
+      "INE467B01029"
+    ]
+  }
+}
+```
+
+<ResponseField name="status" type="string">
+  "success" or "error"
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array containing quarterly results, EPS, sales, OPM, debt ratios, and ownership data
+</ResponseField>
+
+**Response Structure:**
+
+```json
+{
+  "status": "success",
+  "data": [
+    {
+      "isin": "INE002A01018",
+      "Symbol": "RELIANCE",
+      "Name": "Reliance Industries Ltd",
+      "quarterly_results": [...],
+      "ratios": {...},
+      "ownership": {...}
+    }
+  ]
+}
+```
+
+<Note>
+The pipeline batches requests in chunks of 100 ISINs with a 0.5-second delay between batches to be polite to the server.
+</Note>
+
+---
+
+### Company Filings (Hybrid)
+
+<ParamField path="URL 1" type="string">
+  `https://ow-static-scanx.dhan.co/staticscanx/company_filings`
+</ParamField>
+
+<ParamField path="URL 2" type="string">
+  `https://ow-static-scanx.dhan.co/staticscanx/lodr`
+</ParamField>
+
+<ParamField path="Method" type="string">
+  POST
+</ParamField>
+
+<ParamField path="Script" type="string">
+  `fetch_company_filings.py`
+</ParamField>
+
+<ParamField path="Threads" type="number">
+  20
+</ParamField>
+
+<ParamField path="Timeout" type="string">
+  10 seconds per endpoint
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `company_filings/{SYMBOL}_filings.json`
+</ParamField>
+
+Fetches regulatory filings from TWO endpoints and merges results for maximum coverage. Deduplicates by `news_id` + `news_date` + `caption`.
+
+**Request Payload:**
+
+```json
+{
+  "data": {
+    "isin": "INE002A01018",
+    "pg_no": 1,
+    "count": 100
+  }
+}
+```
+
+<ResponseField name="data" type="array">
+  Array of filing objects with news_id, news_date, caption, descriptor, and file_url (PDF link)
+</ResponseField>
+
+**Deduplication Logic:**
+
+```python
+# Creates unique key from:
+key = news_id if news_id else f"{news_date}_{caption}"
+```
+
+---
+
+### Live Announcements
+
+<ParamField path="URL" type="string">
+  `https://ow-static-scanx.dhan.co/staticscanx/announcements`
+</ParamField>
+
+<ParamField path="Method" type="string">
+  POST
+</ParamField>
+
+<ParamField path="Script" type="string">
+  `fetch_new_announcements.py`
+</ParamField>
+
+<ParamField path="Threads" type="number">
+  40
+</ParamField>
+
+<ParamField path="Timeout" type="string">
+  10 seconds
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `all_company_announcements.json`
+</ParamField>
+
+**Request Payload:**
+
+```json
+{
+  "data": {
+    "isin": "INE002A01018"
+  }
+}
+```
+
+<ResponseField name="data" type="array">
+  Array of announcement objects with events, date, and type fields
+</ResponseField>
+
+**Response Example:**
+
+```json
+{
+  "data": [
+    {
+      "events": "Board Meeting Intimation",
+      "date": "2024-03-15",
+      "type": "Company Update"
+    }
+  ]
+}
+```
+
+---
+
+### Advanced Indicators (Pivot, EMA, SMA)
+
+<ParamField path="URL" type="string">
+  `https://ow-static-scanx.dhan.co/staticscanx/indicator`
+</ParamField>
+
+<ParamField path="Method" type="string">
+  POST
+</ParamField>
+
+<ParamField path="Script" type="string">
+  `fetch_advanced_indicators.py`
+</ParamField>
+
+<ParamField path="Threads" type="number">
+  50
+</ParamField>
+
+<ParamField path="Timeout" type="string">
+  10 seconds
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `advanced_indicator_data.json` (8.3 MB)
+</ParamField>
+
+Requires `Sid` (Security ID) from `master_isin_map.json`.
+
+**Request Payload:**
+
+```json
+{
+  "exchange": "NSE",
+  "segment": "E",
+  "security_id": "13",
+  "isin": "INE002A01018",
+  "symbol": "RELIANCE",
+  "minute": "D"
+}
+```
+
+<ParamField body="exchange" type="string" required>
+  "NSE" for National Stock Exchange
+</ParamField>
+
+<ParamField body="segment" type="string" required>
+  "E" for Equity segment
+</ParamField>
+
+<ParamField body="security_id" type="string" required>
+  Numeric Security ID (Sid) from master ISIN map
+</ParamField>
+
+<ParamField body="minute" type="string" required>
+  "D" for Daily timeframe
+</ParamField>
+
+<ResponseField name="data" type="array">
+  Contains EMA, SMA, Technical Indicators, and Pivot Point arrays
+</ResponseField>
+
+**Response Structure:**
+
+```json
+{
+  "data": [
+    {
+      "EMA": [{"period": 20, "value": 2450.50, "status": "Above"}],
+      "SMA": [{"period": 50, "value": 2380.20, "status": "Above"}],
+      "Indicator": [{"name": "RSI", "value": 62.5, "sentiment": "Neutral"}],
+      "Pivot": [{"type": "Standard", "pivot": 2420.00, "r1": 2450.00, "s1": 2390.00}]
+    }
+  ]
+}
+```
+
+---
+
+### Market News Feed
+
+<ParamField path="URL" type="string">
+  `https://news-live.dhan.co/v2/news/getLiveNews`
+</ParamField>
+
+<ParamField path="Method" type="string">
+  POST
+</ParamField>
+
+<ParamField path="Script" type="string">
+  `fetch_market_news.py`
+</ParamField>
+
+<ParamField path="Threads" type="number">
+  15
+</ParamField>
+
+<ParamField path="Timeout" type="string">
+  10 seconds
+</ParamField>
+
+<ParamField path="Page Size" type="string">
+  50 items per stock (max tested: 100)
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `market_news/{SYMBOL}_news.json`
+</ParamField>
+
+**Request Payload:**
+
+```json
+{
+  "categories": ["ALL"],
+  "page_no": 0,
+  "limit": 50,
+  "first_news_timeStamp": 0,
+  "last_news_timeStamp": 0,
+  "news_feed_type": "live",
+  "stock_list": ["INE002A01018"],
+  "entity_id": ""
+}
+```
+
+<ParamField body="page_no" type="number">
+  Pagination support (0-indexed)
+</ParamField>
+
+<ParamField body="limit" type="number">
+  Number of news items (tested up to 100)
+</ParamField>
+
+<ResponseField name="data.latest_news" type="array">
+  Array of news objects with title, sentiment, publish date, and source
+</ResponseField>
+
+**Response Structure:**
+
+```json
+{
+  "data": {
+    "latest_news": [
+      {
+        "news_object": {
+          "title": "Reliance Q4 results beat estimates",
+          "text": "Full news summary...",
+          "overall_sentiment": "positive"
+        },
+        "publish_date": 1710518400,
+        "category": "Earnings"
+      }
+    ]
+  }
+}
+```
+
+<Note>
+The endpoint returns 429 (rate limit) errors if overwhelmed. The script implements a 2-second backoff on rate limits.
+</Note>
+
+---
+
+### Corporate Actions
+
+<ParamField path="URL" type="string">
+  `https://ow-scanx-analytics.dhan.co/customscan/fetchdt`
+</ParamField>
+
+<ParamField path="Method" type="string">
+  POST
+</ParamField>
+
+<ParamField path="Script" type="string">
+  `fetch_corporate_actions.py`
+</ParamField>
+
+<ParamField path="Modes" type="string">
+  History (2 years back) + Upcoming (2 months ahead)
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `history_corporate_actions.json`, `upcoming_corporate_actions.json`
+</ParamField>
+
+Fetches dividends, bonus issues, stock splits, and rights issues.
+
+**Request Payload (Historical):**
+
+```json
+{
+  "data": {
+    "type": "full",
+    "whichpage": "corporate_action",
+    "filters": [
+      {
+        "field": "CorpAct.ActDate",
+        "op": "GT",
+        "val": "2024-01-01"
+      }
+    ],
+    "count": 5000,
+    "page": 1
+  }
+}
+```
+
+**Request Payload (Upcoming):**
+
+```json
+{
+  "data": {
+    "type": "full",
+    "whichpage": "corporate_action",
+    "filters": [
+      {
+        "field": "CorpAct.ActDate",
+        "op": "LT",
+        "val": "2024-05-01"
+      }
+    ],
+    "count": 5000,
+    "page": 1
+  }
+}
+```
+
+---
+
+### Circuit Stocks
+
+<ParamField path="URL" type="string">
+  `https://ow-scanx-analytics.dhan.co/customscan/fetchdt`
+</ParamField>
+
+<ParamField path="Script" type="string">
+  `fetch_circuit_stocks.py`
+</ParamField>
+
+<ParamField path="Page Size" type="number">
+  500
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `upper_circuit_stocks.json`, `lower_circuit_stocks.json`
+</ParamField>
+
+Fetches stocks hitting upper or lower circuit limits.
+
+---
+
+### Bulk/Block Deals
+
+<ParamField path="URL" type="string">
+  `https://ow-static-scanx.dhan.co/staticscanx/deal`
+</ParamField>
+
+<ParamField path="Method" type="string">
+  POST
+</ParamField>
+
+<ParamField path="Script" type="string">
+  `fetch_bulk_block_deals.py`
+</ParamField>
+
+<ParamField path="Page Size" type="number">
+  50 (auto-paginates all pages)
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `bulk_block_deals.json`
+</ParamField>
+
+**Request Payload:**
+
+```json
+{
+  "data": {
+    "defaultpage": "N",
+    "pageno": 1,
+    "pagecount": 50
+  }
+}
+```
+
+---
+
+### Historical OHLCV
+
+<ParamField path="URL" type="string">
+  `https://openweb-ticks.dhan.co/getDataH`
+</ParamField>
+
+<ParamField path="Method" type="string">
+  POST
+</ParamField>
+
+<ParamField path="Script" type="string">
+  `fetch_all_ohlcv.py`
+</ParamField>
+
+<ParamField path="Threads" type="number">
+  15
+</ParamField>
+
+<ParamField path="Timeout" type="string">
+  15 seconds
+</ParamField>
+
+<ParamField path="Start Date" type="string">
+  215634600 (Oct 31, 1976 - forces maximum history)
+</ParamField>
+
+<ParamField path="Interval" type="string">
+  "D" (Daily candles)
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `ohlcv_data/{SYMBOL}.csv`
+</ParamField>
+
+**Request Payload:**
+
+```json
+{
+  "EXCH": "NSE",
+  "SYM": "RELIANCE",
+  "SEG": "E",
+  "INST": "EQUITY",
+  "SEC_ID": "13",
+  "EXPCODE": 0,
+  "INTERVAL": "D",
+  "START": 215634600,
+  "END": 1710518400
+}
+```
+
+<ParamField body="INTERVAL" type="string">
+  "D" for Daily, "W" for Weekly, "M" for Monthly
+</ParamField>
+
+<ParamField body="START" type="number">
+  Unix timestamp for start date (215634600 = Oct 31, 1976)
+</ParamField>
+
+<ParamField body="END" type="number">
+  Unix timestamp for end date (current time)
+</ParamField>
+
+<ResponseField name="data.Time" type="array">
+  Array of timestamps or date strings
+</ResponseField>
+
+<ResponseField name="data.o" type="array">
+  Open prices
+</ResponseField>
+
+<ResponseField name="data.h" type="array">
+  High prices
+</ResponseField>
+
+<ResponseField name="data.l" type="array">
+  Low prices
+</ResponseField>
+
+<ResponseField name="data.c" type="array">
+  Close prices
+</ResponseField>
+
+<ResponseField name="data.v" type="array">
+  Volume
+</ResponseField>
+
+**Response Example:**
+
+```json
+{
+  "data": {
+    "Time": ["2024-03-01", "2024-03-04", "2024-03-05"],
+    "o": [2450.00, 2465.50, 2472.30],
+    "h": [2480.00, 2490.20, 2485.60],
+    "l": [2445.00, 2460.00, 2468.00],
+    "c": [2475.50, 2478.80, 2481.20],
+    "v": [15000000, 18500000, 16200000]
+  }
+}
+```
+
+<Warning>
+This endpoint fetches data in 180-day chunks to avoid API limits. The script merges chunks and deduplicates by date.
+</Warning>
+
+---
+
+## Standalone Endpoints (Not in Pipeline)
+
+### FNO Stocks
+
+<ParamField path="Script" type="string">
+  `fetch_fno_data.py`
+</ParamField>
+
+<ParamField path="Filter" type="string">
+  FnoFlag=1, count: 500
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `fno_stocks_response.json`
+</ParamField>
+
+Fetches 207 F&O eligible stocks.
+
+### FNO Lot Sizes
+
+<ParamField path="Script" type="string">
+  `fetch_fno_lot_sizes.py`
+</ParamField>
+
+<ParamField path="Source" type="string">
+  `dhan.co/nse-fno-lot-size/` (Next.js data)
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `fno_lot_sizes_cleaned.json`
+</ParamField>
+
+### FNO Expiry Calendar
+
+<ParamField path="Script" type="string">
+  `fetch_fno_expiry.py`
+</ParamField>
+
+<ParamField path="Source" type="string">
+  `dhan.co/_next/data/{buildId}/fno-expiry-calendar.json`
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `fno_expiry_calendar.json`
+</ParamField>
+
+### All Indices
+
+<ParamField path="Script" type="string">
+  `fetch_all_indices.py`
+</ParamField>
+
+<ParamField path="Source" type="string">
+  `customscan/fetchdt` + Google Sheets Gviz fallback
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `all_indices_list.json`
+</ParamField>
+
+Fetches 194 market indices.
+
+### ETF Data
+
+<ParamField path="Script" type="string">
+  `fetch_etf_data.py`
+</ParamField>
+
+<ParamField path="Filter" type="string">
+  ETFFlag, count: 1000
+</ParamField>
+
+<ParamField path="Output" type="string">
+  `etf_data_response.json`
+</ParamField>
+
+Fetches 361 ETFs.
+
+---
+
+## Best Practices
+
+<Check>
+**Always include proper headers** with User-Agent rotation to avoid detection.
+</Check>
+
+<Check>
+**Batch requests** when possible (fundamental data supports 100 ISINs per call).
+</Check>
+
+<Check>
+**Add delays** between batches (0.5s recommended) to be polite to servers.
+</Check>
+
+<Check>
+**Handle rate limits** gracefully with exponential backoff on 429 errors.
+</Check>
+
+<Check>
+**Validate responses** by checking status codes and response structure before parsing.
+</Check>
